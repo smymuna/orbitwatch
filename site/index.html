@@ -97,6 +97,7 @@ h1{font:600 clamp(2.2rem,4vw,3.3rem)/1 var(--display);letter-spacing:-.035em;tex
 .clock{font:400 .8125rem var(--mono);color:var(--ink-2);margin-top:.7rem}
 .legend{display:flex;gap:1rem;margin-top:.55rem;font-size:.75rem;color:var(--ink-3)}
 .legend i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:.35rem;vertical-align:1px}
+.coverage{margin-top:.6rem;font-size:.75rem;line-height:1.45;color:var(--ink-3);max-width:25rem;text-wrap:pretty}
 .card{position:absolute;right:1.5rem;top:2.5rem;z-index:2;width:min(21rem,calc(100% - 3rem));background:var(--surface);border:1px solid var(--rule);border-radius:16px;padding:1.05rem 1.15rem;box-shadow:0 12px 32px var(--shadow);opacity:0;transform:translateY(8px) scale(.98);pointer-events:none;transition:opacity .2s ease,transform .25s var(--ease-out)}
 .card.on{opacity:1;transform:none;pointer-events:auto}
 .card .x{position:absolute;top:.7rem;right:.7rem}
@@ -180,7 +181,7 @@ footer span:first-child{margin-right:auto}
   .top nav .show-sm{display:inline}
   .top nav{gap:.9rem}
   .seg button{padding:0 .62rem}
-  #n-all{display:none}
+  #filter small{display:none}
   .hero{height:auto;min-height:0}
   .hero canvas{position:relative;display:block;height:min(100vw,26rem)}
   .overlay{max-width:none;padding-top:1.25rem}
@@ -224,9 +225,9 @@ footer span:first-child{margin-right:auto}
       <div class="ctl">
         <div class="seg" id="filter" role="group" aria-label="Show objects">
           <button aria-pressed="true" data-f="all">All<small id="n-all"></small></button>
-          <button aria-pressed="false" data-f="0">Satellites</button>
-          <button aria-pressed="false" data-f="1">Debris</button>
-          <button aria-pressed="false" data-f="2">Rocket bodies</button>
+          <button aria-pressed="false" data-f="0">Satellites<small id="n-0"></small></button>
+          <button aria-pressed="false" data-f="1">Debris<small id="n-1"></small></button>
+          <button aria-pressed="false" data-f="2">Rocket bodies<small id="n-2"></small></button>
         </div>
       </div>
       <div class="ctl">
@@ -239,6 +240,7 @@ footer span:first-child{margin-right:auto}
       </div>
       <p class="clock" id="clock" aria-live="off"></p>
       <div class="legend"><span><i style="background:var(--sat)"></i>Satellites</span><span><i style="background:var(--debris)"></i>Debris</span><span><i style="background:var(--sat-rb)"></i>Rocket bodies</span></div>
+      <p class="coverage" id="coverage"></p>
     </div>
   </div>
   <div class="card" id="card" role="dialog" aria-label="Selected object" aria-live="polite">
@@ -665,7 +667,7 @@ let S = null, lnMode = 'launches';
 function tiles(o, s) {
   const re = s.reentries.length, closest = s.close_approaches[0];
   $('#tiles').innerHTML = [
-    [nf.format(o.in_orbit[0]), 'objects in orbit', 'hi'],
+    [nf.format(o.in_orbit[0]), 'objects in orbit (whole catalogue)', 'hi'],
     [nf.format(o.in_orbit[1]), 'satellites'], [nf.format(o.in_orbit[2]), 'pieces of debris'], [nf.format(o.in_orbit[3]), 'rocket bodies'],
     [nf.format(o.pairs_5km), 'pairs within 5 km, next 24 h'],
     [closest ? km(closest.miss_km) : '–', 'closest predicted approach'],
@@ -740,6 +742,12 @@ Promise.all(['data/orbits.json', 'data/stats.json', 'data/land.json'].map(u => f
   $('#fresh').classList.toggle('stale', hours > 30);
   $('#fresh').title = hours > 30 ? 'The last collection is older than expected; CelesTrak may have been unreachable.' : 'Collected by the pipeline on GitHub Actions';
   $('#n-all').textContent = nf.format(n);
+  // The globe draws only objects whose orbits are collected (active satellites and four debris
+  // clouds); the tiles count the whole catalogue. Say so, or the filters look broken.
+  const shown = [0, 0, 0]; types.forEach(t => shown[bucket(t)]++);
+  shown.forEach((k, i) => { $('#n-' + i).textContent = nf.format(k); });
+  const missing = [o.in_orbit[2] - shown[1], o.in_orbit[3] - shown[2]].map(k => nf.format(Math.max(0, k)));
+  $('#coverage').textContent = `The globe draws the ${nf.format(n)} objects whose orbits OrbitWatch collects: active satellites and four debris clouds. The figures below count the whole catalogue, so about ${missing[0]} pieces of debris and ${missing[1]} rocket bodies are counted there but not drawn.`;
   $('#lead').textContent = `${nf.format(n)} objects from CelesTrak, collected every 6 hours by a Dagster and dbt pipeline and propagated with SGP4 in your browser. Drag the globe, or click any dot.`;
   tiles(o, s); tables(s); owners(s); launches();
   worker = new Worker(URL.createObjectURL(new Blob([workerSrc], { type: 'text/javascript' })));
