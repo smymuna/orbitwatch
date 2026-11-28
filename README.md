@@ -8,7 +8,7 @@
 ![dbt](https://img.shields.io/badge/transform-dbt-ff694b)
 ![DuckDB](https://img.shields.io/badge/warehouse-DuckDB-fff000)
 
-**A space traffic data pipeline.** Every 6 hours it snapshots the orbit of every tracked
+**A space traffic data pipeline.** Several times a day it snapshots the orbit of every tracked
 satellite and major debris cloud, keeps the full history, and models it into a warehouse
 that answers questions like: *which satellites manoeuvred this week, what came back down,
 who owns what is up there, and which objects will pass dangerously close in the next 24
@@ -153,13 +153,15 @@ orbitwatch-export --out site/data && python -m http.server -d site 8000
   prove every table and view still answers, and the website export is checked against it.
 - **Static checks:** `ruff`, `mypy --strict`, `dagster definitions validate`.
 - **CI:** lint, types, tests, Docker build with a UI smoke test.
-- **Collect workflow:** a GitHub Actions run every 6 hours continues from the last published
+- **Collect workflow:** a GitHub Actions run, scheduled every 6 hours, continues from the last published
   warehouse and adds only new snapshots (incremental dbt models, [ADR
   0004](docs/adr/0004-incremental-warehouse.md)), so all history is kept and runs stay fast.
   CelesTrak is retried twice, 10 minutes apart, if unreachable; a failed data test is not
   retried. A failed run still saves its snapshots, because CelesTrak keeps no history; the
   (compacted) warehouse is added only when the whole pipeline passes. Run it with
   `full_refresh` to rebuild everything from the raw snapshots.
+  GitHub runs scheduled workflows on a best-effort basis and skips slots when busy; in
+  practice it runs about twice a day (around 08:00 and 21:00 UTC).
 - **Site workflow:** rebuilds and deploys the website after every successful collection.
 - **Keep-alive workflow:** monthly, re-enables the scheduled workflows through the API so
   GitHub's 60-day inactivity rule never stops the collection.
