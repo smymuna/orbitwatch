@@ -742,12 +742,12 @@ Promise.all(['data/orbits.json', 'data/stats.json', 'data/land.json'].map(u => f
   $('#fresh').classList.toggle('stale', hours > 30);
   $('#fresh').title = hours > 30 ? 'The last collection is older than expected; CelesTrak may have been unreachable.' : 'Collected by the pipeline on GitHub Actions';
   $('#n-all').textContent = nf.format(n);
-  // The globe draws only objects whose orbits are collected (active satellites and four debris
-  // clouds); the tiles count the whole catalogue. Say so, or the filters look broken.
+  // The globe draws only objects whose orbits are collected (active satellites, rocket bodies,
+  // four debris clouds); the tiles count the whole catalogue. Say so, or the filters look broken.
   const shown = [0, 0, 0]; types.forEach(t => shown[bucket(t)]++);
   shown.forEach((k, i) => { $('#n-' + i).textContent = nf.format(k); });
   const missing = [o.in_orbit[2] - shown[1], o.in_orbit[3] - shown[2]].map(k => nf.format(Math.max(0, k)));
-  $('#coverage').textContent = `The globe draws the ${nf.format(n)} objects whose orbits OrbitWatch collects: active satellites and four debris clouds. The figures below count the whole catalogue, so about ${missing[0]} pieces of debris and ${missing[1]} rocket bodies are counted there but not drawn.`;
+  $('#coverage').textContent = `The globe draws the ${nf.format(n)} objects whose orbits OrbitWatch collects: active satellites, rocket bodies and four debris clouds. The figures below count the whole catalogue, so about ${missing[0]} pieces of debris and ${missing[1]} rocket bodies are counted there but not drawn.`;
   $('#lead').textContent = `${nf.format(n)} objects from CelesTrak, collected every 6 hours by a Dagster and dbt pipeline and propagated with SGP4 in your browser. Drag the globe, or click any dot.`;
   tiles(o, s); tables(s); owners(s); launches();
   worker = new Worker(URL.createObjectURL(new Blob([workerSrc], { type: 'text/javascript' })));

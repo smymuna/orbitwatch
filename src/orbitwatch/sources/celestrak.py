@@ -53,22 +53,30 @@ def make_client(timeout_s: float, contact: str) -> httpx.Client:
 
 def fetch_gp(http: httpx.Client, group: str) -> Download:
     """Current general perturbations (GP) elements for one group, as JSON (OMM fields)."""
-    params = {"GROUP": group, "FORMAT": "json"}
+    return fetch_gp_query(http, group, {"GROUP": group})
+
+
+def fetch_gp_query(http: httpx.Client, label: str, query: dict[str, str]) -> Download:
+    """GP elements for any CelesTrak query (GROUP=..., NAME=...), stored under ``label``.
+
+    ``label`` names the files, so it must be safe in a path ("rocket-bodies", not "R/B").
+    """
+    what = f"group {label!r}" if "GROUP" in query else f"query {label!r}"
     try:
-        r = http.get(GP_URL, params=params)
+        r = http.get(GP_URL, params={**query, "FORMAT": "json"})
     except httpx.TransportError as exc:
-        raise CelestrakError(f"CelesTrak unreachable for group {group!r}: {exc}") from exc
+        raise CelestrakError(f"CelesTrak unreachable for {what}: {exc}") from exc
     now = datetime.now(UTC)
 
     if r.status_code == 403 and NOT_UPDATED_MARKER in r.text:
-        log.info("GP group %s not updated since last download; keeping previous snapshot", group)
-        return Download("gp", group, str(r.url), now, None)
+        log.info("GP %s not updated since last download; keeping previous snapshot", what)
+        return Download("gp", label, str(r.url), now, None)
     if r.status_code != 200:
-        raise CelestrakError(f"GP group {group!r}: HTTP {r.status_code}: {r.text[:200]!r}")
+        raise CelestrakError(f"GP {what}: HTTP {r.status_code}: {r.text[:200]!r}")
     if not r.content.lstrip().startswith(b"["):
         # Unknown groups answer 200 with a text message such as "No GP data found".
-        raise CelestrakError(f"GP group {group!r}: unexpected response {r.text[:200]!r}")
-    return Download("gp", group, str(r.url), now, r.content)
+        raise CelestrakError(f"GP {what}: unexpected response {r.text[:200]!r}")
+    return Download("gp", label, str(r.url), now, r.content)
 
 
 def fetch_satcat(http: httpx.Client) -> Download:

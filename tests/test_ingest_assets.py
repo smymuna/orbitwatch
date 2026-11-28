@@ -18,8 +18,15 @@ from orbitwatch.sources.celestrak import GP_URL, SATCAT_URL
 from tests.conftest import FIXTURES
 
 
-def _config(tmp_path: Path, groups: list[str]) -> OrbitwatchConfig:
-    return OrbitwatchConfig(data_dir=str(tmp_path), gp_groups=groups, pause_between_downloads_s=0)
+def _config(
+    tmp_path: Path, groups: list[str], names: dict[str, str] | None = None
+) -> OrbitwatchConfig:
+    return OrbitwatchConfig(
+        data_dir=str(tmp_path),
+        gp_groups=groups,
+        gp_name_queries=names or {},
+        pause_between_downloads_s=0,
+    )
 
 
 @respx.mock
@@ -43,6 +50,24 @@ def test_gp_snapshot_writes_changed_groups_and_skips_unchanged(tmp_path: Path) -
     assert pq.read_metadata(bronze[0]).num_rows == 23
     assert list((tmp_path / "raw" / "gp" / "group=stations").glob("*/*.json.gz"))
     assert not list((tmp_path / "bronze" / "gp").glob("*/active_*.parquet"))  # unchanged: no file
+
+
+@respx.mock
+def test_name_queries_are_stored_under_their_label(tmp_path: Path) -> None:
+    # Rocket bodies have no CelesTrak group; they are downloaded with NAME=R/B.
+    route = respx.get(GP_URL, params={"NAME": "R/B", "FORMAT": "json"}).respond(
+        content=(FIXTURES / "gp_stations.json").read_bytes()
+    )
+    result = dg.materialize(
+        [gp_snapshot],
+        resources={"orbitwatch": _config(tmp_path, [], {"rocket-bodies": "R/B"})},
+    )
+    assert result.success
+    assert route.call_count == 1
+    bronze = list((tmp_path / "bronze" / "gp").glob("*/rocket-bodies_*.parquet"))
+    assert len(bronze) == 1  # the label names the file; "R/B" would not be a valid name
+    assert set(pq.read_table(bronze[0]).column("source_group").to_pylist()) == {"rocket-bodies"}
+    assert list((tmp_path / "raw" / "gp" / "group=rocket-bodies").glob("*/*.json.gz"))
 
 
 @respx.mock

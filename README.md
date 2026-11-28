@@ -9,7 +9,7 @@
 ![DuckDB](https://img.shields.io/badge/warehouse-DuckDB-fff000)
 
 **A space traffic data pipeline.** Several times a day it snapshots the orbit of every tracked
-satellite and major debris cloud, keeps the full history, and models it into a warehouse
+satellite, rocket body and major debris cloud, keeps the full history, and models it into a warehouse
 that answers questions like: *which satellites manoeuvred this week, what came back down,
 who owns what is up there, and which objects will pass dangerously close in the next 24
 hours?*
@@ -144,7 +144,7 @@ orbitwatch-export --out site/data && python -m http.server -d site 8000
 
 ## Engineering
 
-- **Tests:** 40 tests, 93% coverage. Parsers run on real captured CelesTrak payloads,
+- **Tests:** 42 tests, 93% coverage. Parsers run on real captured CelesTrak payloads,
   including its "not updated" and "invalid group" replies. Screening is checked against a
   brute-force propagation (agreement within 50 m) and real debris data. An **offline
   end-to-end test** runs Dagster + dbt + DuckDB over two simulated days and asserts that
@@ -178,8 +178,10 @@ orbitwatch-export --out site/data && python -m http.server -d site 8000
   crossings within 5 km predict.
 - **Manoeuvre detection is a heuristic:** drag only lowers orbits, so a raise above
   0.5 km between element sets is treated as a burn. Thresholds are dbt variables.
-- **Coverage:** active satellites plus four major debris clouds, not every tracked
-  fragment (CelesTrak publishes the full catalogue's orbits in other groups).
+- **Coverage:** active satellites, rocket bodies (by name: "R/B", about 2,200 of the ~2,400
+  in orbit, since November 2026) and four major debris clouds, not every tracked fragment.
+  CelesTrak has no single download for the whole catalogue and asks clients to fetch only
+  the sets they need, so about 9,800 general debris pieces are counted but not screened.
 - **Day-level history:** catalogue changes and the daily population series are recorded
   once a UTC day is complete, so today's changes appear tomorrow (the current catalogue and
   re-entries are up to date within the day).

@@ -23,6 +23,13 @@ class Settings(BaseSettings):
     ]
     """CelesTrak GP groups to snapshot. Debris clouds matter for close-approach screening."""
 
+    gp_name_queries: dict[str, str] = {
+        # No CelesTrak group holds rocket bodies; their names end in "R/B" (about 2,200 of the
+        # ~2,400 in orbit). Large, unmanoeuvrable, and a real collision risk.
+        "rocket-bodies": "R/B",
+    }
+    """Extra GP downloads by name (label -> NAME query). The label names the files."""
+
     http_timeout_s: float = Field(default=120.0, gt=0)
     contact: str = "https://github.com/smymuna/orbitwatch"
     """Sent in the User-Agent so CelesTrak can see who is calling and how to reach us."""

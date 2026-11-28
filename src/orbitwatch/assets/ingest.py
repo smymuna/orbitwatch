@@ -8,7 +8,7 @@ import pyarrow.parquet as pq
 
 from orbitwatch.landing import land_raw, parse_gp, parse_satcat, write_bronze
 from orbitwatch.resources import OrbitwatchConfig
-from orbitwatch.sources.celestrak import CelestrakError, fetch_gp, fetch_satcat, make_client
+from orbitwatch.sources.celestrak import CelestrakError, fetch_gp_query, fetch_satcat, make_client
 
 GP_KEY = dg.AssetKey(["bronze", "gp_snapshot"])
 SATCAT_KEY = dg.AssetKey(["bronze", "satcat_snapshot"])
@@ -17,8 +17,9 @@ SATCAT_KEY = dg.AssetKey(["bronze", "satcat_snapshot"])
 @dg.asset(
     key=GP_KEY,
     group_name="ingest",
-    description="Current orbital elements for every configured CelesTrak group, appended as a "
-    "new snapshot. Groups CelesTrak reports as unchanged are skipped, not re-downloaded.",
+    description="Current orbital elements for every configured CelesTrak group and name query "
+    "(rocket bodies), appended as a new snapshot. Downloads CelesTrak reports as unchanged are "
+    "skipped, not re-downloaded.",
     kinds={"python", "parquet"},
 )
 def gp_snapshot(
@@ -27,12 +28,15 @@ def gp_snapshot(
     written: dict[str, int] = {}
     unchanged: list[str] = []
     errors: dict[str, str] = {}
+    downloads = [(g, {"GROUP": g}) for g in orbitwatch.gp_groups] + [
+        (label, {"NAME": name}) for label, name in orbitwatch.gp_name_queries.items()
+    ]
     with make_client(orbitwatch.http_timeout_s, orbitwatch.contact) as http:
-        for i, group in enumerate(orbitwatch.gp_groups):
+        for i, (group, query) in enumerate(downloads):
             if i:
                 time.sleep(orbitwatch.pause_between_downloads_s)  # be gentle with a free service
             try:
-                d = fetch_gp(http, group)
+                d = fetch_gp_query(http, group, query)
             except CelestrakError as exc:
                 errors[group] = str(exc)
                 context.log.error(str(exc))

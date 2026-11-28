@@ -10,6 +10,7 @@ class OrbitwatchConfig(dg.ConfigurableResource):  # type: ignore[type-arg]
 
     data_dir: str = str(Settings().data_dir.resolve())
     gp_groups: list[str] = Settings().gp_groups
+    gp_name_queries: dict[str, str] = Settings().gp_name_queries
     http_timeout_s: float = Settings().http_timeout_s
     contact: str = Settings().contact
     pause_between_downloads_s: float = 2.0

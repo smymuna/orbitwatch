@@ -57,3 +57,13 @@ def test_network_errors_are_wrapped() -> None:
     respx.get(GP_URL).mock(side_effect=httpx.ConnectTimeout("timeout"))
     with httpx.Client() as http, pytest.raises(CelestrakError, match="unreachable"):
         fetch_gp(http, "active")
+
+
+@respx.mock
+def test_name_query_sends_name_and_reports_its_label() -> None:
+    from orbitwatch.sources.celestrak import fetch_gp_query
+
+    route = respx.get(GP_URL).respond(200, text=(FIXTURES / "gp_invalid_group.txt").read_text())
+    with httpx.Client() as http, pytest.raises(CelestrakError, match="query 'rocket-bodies'"):
+        fetch_gp_query(http, "rocket-bodies", {"NAME": "R/B"})
+    assert route.calls[0].request.url.params["NAME"] == "R/B"
